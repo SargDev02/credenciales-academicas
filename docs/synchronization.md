@@ -130,8 +130,14 @@ el estado académico canónico. Puede limitarse la detección al código institu
 con `detect -- --credential-code=<codigo>`.
 No ejecutar dos procesos concurrentes para una misma fuente.
 
-La secuencia esperada para una credencial administrada y VIGENTE en RAES es:
+La secuencia esperada para cualquier credencial, en cualquier estado, es:
 cambiar el origen, ejecutar detección y comprobar la propuesta PENDIENTE.
+Desde la migración `20261129180000_free_credential_state_transitions` (aplicada
+en RAES el 2026-11-29) el estado puede pasar a cualquier otro (VIGENTE, REVOCADA,
+ANULADA, incluida la reactivación con evento `REACTIVADA`) y el contenido se
+corrige en cualquier estado. La detección compara la fuente con el registro
+oficial de RAES: una diferencia que existía al tomar la línea base también se
+propone. Un rechazo hecho desde esa fecha se respeta hasta que la fuente cambie.
 RAES Admin debe aprobarla antes de que la siguiente consulta web muestre el cambio.
 Mientras esté pendiente o si se rechaza, se conserva el contenido aprobado.
 RAES conserva versiones/eventos y los detectores reportan `canonicalWrites: 0`.
@@ -141,11 +147,11 @@ una nueva consulta (recargar); no recibe cambios por push.
 
 Si un cambio no aparece, revisar el resumen del conector:
 
-- `existingCredentialsNotAdopted`: alta legacy o de otra operación; preservación
-  deliberada, sin corregir ni adoptar el registro automáticamente.
-- `terminalStateConflicts`: RAES ya tiene un estado terminal incompatible; no
-  reactivar ni corregir una credencial revocada/anulada desde una edición de origen.
-- `credentialsCorrected`/`credentialsUnchanged`: reconciliación de contenido propio.
+- `proposalsCreated: 0` con la fuente distinta de RAES: la última propuesta de ese
+  origen se rechazó después del 2026-11-29 y la fuente no ha cambiado desde entonces.
+- Una propuesta PENDIENTE sin aprobar: el cambio aún no está en el registro oficial.
+- `existingCredentialsNotAdopted` y `terminalStateConflicts` son del flujo histórico
+  anterior al 2026-11-29; ya no bloquean la detección ni la aprobación.
 - Fallo HTTP/validación: no asumir que la ejecución terminó correctamente.
 
 El [diagnóstico de 2026-10-19](reports/institution-sync-diagnosis.md) distingue

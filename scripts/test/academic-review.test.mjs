@@ -45,10 +45,10 @@ test('legacy content edit is pending; approval adds a version and preserves pree
  assert.equal(after.credenciales[0].id,before.credenciales[0].id);assert.equal(after.credencial_versiones.length,2);assert.deepEqual(after.credencial_versiones.find(v=>v.numero_version===1),before.credencial_versiones[0]);
  assert.equal(after.credencial_versiones.find(v=>v.numero_version===2).titulo,'Título sintético modificado');assert.equal(after.credencial_eventos.find(v=>v.tipo_evento==='CORREGIDA').tipo_evento,'CORREGIDA');
 }));
-for(const state of ['REVOCADA','ANULADA'])test(`${state} is pending before approval, terminal only after approval, never auto-reactivated`,()=>scenario(async db=>{
+for(const state of ['REVOCADA','ANULADA'])test(`${state} can be approved back to VIGENTE`,()=>scenario(async db=>{
  await baseline(db);const lease=await beginDetection(db),o=observation();o.credenciales[0].estado=state;const r=await submit(db,o,lease);
  assert.equal((await snapshot(db)).credenciales[0].estado_actual,'VIGENTE');await decision(db,requestId(r));assert.equal((await snapshot(db)).credenciales[0].estado_actual,state);
- o.credenciales[0].estado='VIGENTE';o.credenciales[0].sourceUpdatedAt='2026-11-09T11:00:00Z';const next=await submit(db,o,lease),id=requestId(next);assert.ok(id);const before=await snapshot(db);await assert.rejects(decision(db,id),/REVIEW_TERMINAL_BLOCKED/);assert.deepEqual(await snapshot(db),before);assert.equal((await db.query('select estado from solicitudes_revision_academica where id=$1',[id])).rows[0].estado,'PENDIENTE');
+ o.credenciales[0].estado='VIGENTE';o.credenciales[0].sourceUpdatedAt='2026-11-09T11:00:00Z';const next=await submit(db,o,lease),id=requestId(next);assert.ok(id);await decision(db,id);assert.equal((await snapshot(db)).credenciales[0].estado_actual,'VIGENTE');
 }));
 test('same detection twenty times never duplicates a review',()=>scenario(async db=>{
  const {lease,o,result}=await changed(db);for(let i=0;i<20;i++)assert.ok((await submit(db,o,lease)).observaciones.every(v=>!v.nueva));assert.equal((await db.query('select count(*)::int n from solicitudes_revision_academica')).rows[0].n,1);assert.ok(requestId(result));

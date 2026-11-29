@@ -172,9 +172,10 @@ TRUNCATE se revoca para browser y service_role. RLS en las cinco tablas nuevas,
 sin grants browser ni ejecución browser de RPC. Las escrituras de revisión solo
 entran por RPC; service_role dispone de SELECT para inspección server-only.
 
-REVOCADA y ANULADA conservan su historial y no se reactivan/corrigen por este flujo.
-La propuesta sigue siendo visible pero bloqueada REQUIERE_DECISION; puede rechazarse.
-No se inventó transición terminal inversa. Actualizaciones de credencial conservan
+Desde el 2026-11-29 (`20261129180000_free_credential_state_transitions`) cualquier
+estado puede pasar a cualquier otro por este flujo, incluida la reactivación
+(evento `REACTIVADA`), y el contenido se corrige en cualquier estado. Ya no se emite
+el bloqueo `ESTADO_TERMINAL`. Actualizaciones de credencial conservan
 UUID/código/historia, añadiendo versión/evento solo al aprobar. Catálogos reutilizados
 sin diferencias conservan filas y timestamps.
 

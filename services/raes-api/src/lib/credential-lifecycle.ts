@@ -203,7 +203,7 @@ function mapCredentialLifecycleError(message: string): ApiError {
     return new ApiError(
       409,
       "CREDENTIAL_NOT_EDITABLE",
-      "Solo una credencial VIGENTE puede ser corregida",
+      "La credencial no puede corregirse en este momento",
     );
   }
 
@@ -211,7 +211,7 @@ function mapCredentialLifecycleError(message: string): ApiError {
     return new ApiError(
       409,
       "CREDENTIAL_NOT_TRANSITIONABLE",
-      "La credencial ya se encuentra en un estado terminal",
+      "La credencial ya se encuentra en el estado solicitado",
     );
   }
 
