@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
     ] }];
   },
   serverExternalPackages: ["tesseract.js"],
+  // tesseract.js starts its Node worker from a file path at runtime, so file
+  // tracing cannot see it. Ship the package, its WASM core and dependencies
+  // with the OCR route; otherwise serverless hosts fail with MODULE_NOT_FOUND.
+  outputFileTracingIncludes: {
+    "/api/v1/identity-verifications": [
+      "../../node_modules/.pnpm/{tesseract.js,tesseract.js-core,regenerator-runtime,node-fetch,whatwg-url,tr46,webidl-conversions,bmp-js,is-url,zlibjs,wasm-feature-detect,idb-keyval}@*/node_modules/**/*",
+    ],
+  },
 };
 
 export default nextConfig;
