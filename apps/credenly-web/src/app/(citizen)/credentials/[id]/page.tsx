@@ -33,7 +33,7 @@ export default async function Detail({
             title={`Credencial ${c.estadoActual === "REVOCADA" ? "revocada" : "anulada"}`}
             tone={c.estadoActual === "REVOCADA" ? "danger" : "warning"}
           >
-            <p>Estado histórico vigente desde {date(terminal.date)}.</p>
+            <p>Estado desde {date(terminal.date)}.</p>
             <p>
               {terminal.reason ??
                 "El motivo no está disponible en la consulta."}
