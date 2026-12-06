@@ -7,6 +7,7 @@ import {
   isCredentials,
   onboardingStep,
   statusText,
+  etiquetaCampoRevision,
   type Verification,
   type Profile,
   type RaesLink,
@@ -79,6 +80,53 @@ test("academic responses must come from RAES without Credenly persistence", () =
     }),
     false,
   );
+});
+const credential = {
+  id: "credential",
+  codigoRaes: "RAES-1",
+  tipo: "DIPLOMA",
+  categoria: "TÍTULO",
+  estadoActual: "VIGENTE",
+  versionActual: 1,
+  revocadaAt: null,
+  motivoRevocacion: null,
+  anuladaAt: null,
+  motivoAnulacion: null,
+  institucion: null,
+  programa: null,
+  sede: null,
+  version: null,
+};
+test("credential revision rejection is optional and validates its fields", () => {
+  assert.equal(isCredentials({ data: [credential], source: "RAES", persistedByCredenly: false }), true);
+  assert.equal(isCredentials({ data: [{ ...credential, revisionRechazada: null }], source: "RAES", persistedByCredenly: false }), true);
+  const rejected = { motivo: "Dato no soportado", rechazadaAt: "2026-12-01T10:00:00Z", campos: ["estado"] };
+  assert.equal(isCredentials({ data: [{ ...credential, revisionRechazada: rejected }], source: "RAES", persistedByCredenly: false }), true);
+  for (const revisionRechazada of [
+    { ...rejected, motivo: "" },
+    { ...rejected, motivo: "x".repeat(1001) },
+    { ...rejected, rechazadaAt: 2 },
+    { ...rejected, campos: Array(51).fill("estado") },
+    { ...rejected, campos: [1] },
+  ]) {
+    assert.equal(isCredentials({ data: [{ ...credential, revisionRechazada }], source: "RAES", persistedByCredenly: false }), false);
+  }
+});
+test("revision field keys have readable Spanish labels", () => {
+  for (const [key, label] of Object.entries({
+    estado: "Estado",
+    "contenido.titulo": "Título",
+    "contenido.descripcion": "Descripción",
+    "contenido.fechaEmision": "Fecha de emisión",
+    "contenido.fechaGrado": "Fecha de grado",
+    "contenido.numeroActa": "Acta",
+    "contenido.numeroFolio": "Folio",
+    "contenido.numeroLibro": "Libro",
+    "programa.nombre": "Programa",
+    "sede.nombre": "Sede",
+    "relacion.programaSede": "Programa y sede",
+    desconocida: "desconocida",
+  })) assert.equal(etiquetaCampoRevision(key), label);
 });
 test("terminal academic and document states retain distinct labels", () => {
   assert.equal(statusText("REVOCADA"), "Revocada");

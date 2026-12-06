@@ -3,6 +3,8 @@ import { getRaesSupabaseAdmin } from "./supabase-admin";
 
 type CredentialRow = {
   id: string;
+  institucion_id: string;
+  codigo_origen: string;
   codigo_raes: string;
   tipo: string;
   categoria: string;
@@ -25,6 +27,15 @@ type CredentialRow = {
     | { id: string; nombre: string; municipio: string | null }
     | { id: string; nombre: string; municipio: string | null }[]
     | null;
+};
+
+type RevisionRow = {
+  institucion_id: string;
+  credencial_codigo_origen: string;
+  estado: "APROBADA" | "RECHAZADA";
+  motivo_decision: string | null;
+  revisada_at: string;
+  cambios_detectados: Record<string, unknown> | null;
 };
 
 type CredentialVersionRow = {
@@ -122,6 +133,8 @@ export async function listCredentialsForPerson(
       .select(
         [
           "id",
+          "institucion_id",
+          "codigo_origen",
           "codigo_raes",
           "tipo",
           "categoria",
@@ -193,13 +206,37 @@ export async function listCredentialsForPerson(
   }
 
   const versionsByCredential = new Map(versionRows.map(version => [`${version.credencial_id}:${version.numero_version}`, version]));
+  const revisionsByCredential = new Map<string, RevisionRow>();
+  for (let offset = 0; offset < credentialRows.length; offset += 50) {
+    const batch = credentialRows.slice(offset, offset + 50);
+    const codes = [...new Set(batch.map(c => c.codigo_origen))];
+    const { data, error } = await supabase.from("solicitudes_revision_academica")
+      .select("institucion_id,credencial_codigo_origen,estado,motivo_decision,revisada_at,cambios_detectados")
+      .eq("entidad_tipo", "CREDENCIAL")
+      .in("credencial_codigo_origen", codes)
+      .in("estado", ["APROBADA", "RECHAZADA"])
+      .order("revisada_at", { ascending: false });
+    if (error || !data) throw new ConsumerReadError(500, "CREDENTIAL_REVISION_LIST_FAILED", "No fue posible consultar las revisiones de credenciales");
+    for (const revision of data as unknown as RevisionRow[]) {
+      const key = `${revision.institucion_id}:${revision.credencial_codigo_origen}`;
+      if (!revisionsByCredential.has(key)) revisionsByCredential.set(key, revision);
+    }
+  }
+
   return credentialRows.map((credential) => {
     const currentVersion = versionsByCredential.get(`${credential.id}:${credential.version_actual}`);
 
     if (!currentVersion) throw new ConsumerReadError(500, "CREDENTIAL_CURRENT_VERSION_MISSING", "No fue posible obtener la versión vigente de una credencial");
+    const { institucion_id, codigo_origen, ...publicCredential } = credential;
+    const revision = revisionsByCredential.get(`${institucion_id}:${codigo_origen}`);
     return {
-      ...credential,
+      ...publicCredential,
       currentVersion,
+      revisionRechazada: revision?.estado === "RECHAZADA" ? {
+        motivo: revision.motivo_decision!,
+        rechazadaAt: revision.revisada_at,
+        campos: Object.keys(revision.cambios_detectados ?? {}).sort().slice(0, 50),
+      } : null,
     };
   });
 }

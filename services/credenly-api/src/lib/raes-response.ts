@@ -10,12 +10,18 @@ export const raesPersonResponse: z.ZodType<RaesPerson> = z.object({
 export const raesIdentityResponse: z.ZodType<RaesClientIdentity> = z.object({
   id, clientId: id, nombre: text, tipoCliente: id, scopes: z.array(id).max(100),
 });
+const rejectedRevision = z.object({
+  motivo: z.string().min(3).max(1000),
+  rechazadaAt: text,
+  campos: z.array(text).max(50),
+});
 export const raesCredentialsResponse: z.ZodType<RaesCredential[]> = z.array(z.object({
   id, codigoRaes: id, tipo: id, categoria: id,
   estadoActual: z.enum(["VIGENTE", "REVOCADA", "ANULADA"]),
   versionActual: z.number().int().positive(), fechaRegistroRaes: text,
   revocadaAt: nullableText, motivoRevocacion: nullableText,
   anuladaAt: nullableText, motivoAnulacion: nullableText,
+  revisionRechazada: rejectedRevision.nullable().optional().transform(value => value ?? null),
   institucion: z.object({ id, nit: id, nombre: text }).nullable(),
   programa: z.object({ id, nombre: text, codigo_snies: nullableText }).nullable(),
   sede: z.object({ id, nombre: text, municipio: nullableText }).nullable(),

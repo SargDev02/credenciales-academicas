@@ -36,6 +36,7 @@ export type Credential = {
   motivoRevocacion: string | null;
   anuladaAt: string | null;
   motivoAnulacion: string | null;
+  revisionRechazada?: null | { motivo: string; rechazadaAt: string; campos: string[] };
   institucion: { id: string; nit: string; nombre: string } | null;
   programa: { id: string; nombre: string; codigo_snies: string | null } | null;
   sede: { id: string; nombre: string; municipio: string | null } | null;
@@ -96,6 +97,19 @@ export function isCredential(v: unknown): v is Credential {
     !Number.isInteger(v.versionActual)
   )
     return false;
+  const revision = v.revisionRechazada ?? null;
+  if (
+    revision !== null &&
+    (!record(revision) ||
+      !string(revision.motivo) ||
+      revision.motivo.length < 1 ||
+      revision.motivo.length > 1000 ||
+      !string(revision.rechazadaAt) ||
+      !Array.isArray(revision.campos) ||
+      revision.campos.length > 50 ||
+      !revision.campos.every(string))
+  )
+    return false;
   if (
     !["revocadaAt", "motivoRevocacion", "anuladaAt", "motivoAnulacion"].every(
       (k) => nullable(v[k]),
@@ -124,6 +138,23 @@ export function isCredential(v: unknown): v is Credential {
         "numeroLibro",
       ].every((k) => nullable(version[k])))
   );
+}
+export function etiquetaCampoRevision(clave: string): string {
+  const labels: Record<string, string> = {
+    estado: "Estado",
+    "contenido.titulo": "Título",
+    "contenido.descripcion": "Descripción",
+    "contenido.fechaEmision": "Fecha de emisión",
+    "contenido.fechaGrado": "Fecha de grado",
+    "contenido.numeroActa": "Acta",
+    "contenido.numeroFolio": "Folio",
+    "contenido.numeroLibro": "Libro",
+  };
+  if (labels[clave]) return labels[clave];
+  if (clave.startsWith("programa.")) return "Programa";
+  if (clave.startsWith("sede.")) return "Sede";
+  if (clave.startsWith("relacion.")) return "Programa y sede";
+  return clave;
 }
 export function isCredentials(
   v: unknown,

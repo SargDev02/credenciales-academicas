@@ -25,6 +25,11 @@ export type RaesCredential = {
   motivoRevocacion: string | null;
   anuladaAt: string | null;
   motivoAnulacion: string | null;
+  revisionRechazada: {
+    motivo: string;
+    rechazadaAt: string;
+    campos: string[];
+  } | null;
   institucion:
     | {
         id: string;

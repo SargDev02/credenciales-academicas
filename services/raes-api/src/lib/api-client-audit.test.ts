@@ -16,6 +16,7 @@ process.env.RAES_SUPABASE_URL = "https://audit-test.supabase.co";
 process.env.RAES_SUPABASE_SERVICE_ROLE_KEY = "test-service-key-never-log";
 
 type Options = {
+  rejectedRevision?: boolean;
   state?: string;
   scopes?: string[];
   expiresAt?: string;
@@ -70,8 +71,9 @@ async function fixture(options: Options, run: (records: Record<string, unknown>[
       id: personId, tipo_documento: "CC", numero_documento: documentNumber, primer_nombre: "Synthetic",
       segundo_nombre: null, primer_apellido: "Person", segundo_apellido: null,
     }]);
-    if (table === "credenciales") return Response.json(options.emptyCredentials ? [] : [{ id: "credential-id", persona_id: personId, version_actual: 1 }], { headers: { "content-range": options.emptyCredentials ? "*/0" : "0-0/1" } });
+    if (table === "credenciales") return Response.json(options.emptyCredentials ? [] : [{ id: "credential-id", institucion_id: "institution-id", codigo_origen: "credential-code", persona_id: personId, version_actual: 1 }], { headers: { "content-range": options.emptyCredentials ? "*/0" : "0-0/1" } });
     if (table === "credencial_versiones") return Response.json([{ credencial_id: "credential-id", numero_version: 1, titulo: "Synthetic" }]);
+    if (table === "solicitudes_revision_academica") return Response.json(options.rejectedRevision ? [{ institucion_id: "institution-id", credencial_codigo_origen: "credential-code", estado: "RECHAZADA", motivo_decision: "El acta no coincide con el libro", revisada_at: "2026-12-01T10:00:00Z", cambios_detectados: { estado: {} } }] : []);
     throw new Error(`Unexpected table: ${table}`);
   };
   try {
@@ -119,6 +121,12 @@ test("persons:resolve registra actor, recurso y resultado sin PII", async () => 
   assert.equal((await response.json()).data.id, personId);
   assertAudit(records, "PERSON_RESOLVE", 200, "OK");
   assert.equal(records[0]!.recurso_id, personId);
+}));
+test("credentials:read entrega al consumidor el último rechazo sin exponer el origen", async () => fixture({ rejectedRevision: true }, async () => {
+  const response = await credentialsRequest();
+  const credential = (await response.json()).data[0];
+  assert.deepEqual(credential.revisionRechazada, { motivo: "El acta no coincide con el libro", rechazadaAt: "2026-12-01T10:00:00Z", campos: ["estado"] });
+  assert.equal("codigoOrigen" in credential || "codigo_origen" in credential || "institucion_id" in credential, false);
 }));
 test("credentials:read conserva versión y registra auditoría", async () => fixture({}, async records => {
   const response = await credentialsRequest();
