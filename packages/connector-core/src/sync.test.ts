@@ -46,8 +46,14 @@ for(const [source,expected] of [["VIGENTE","VIGENTE"],["REVOCADO","REVOCADA"],["
 test("terminal-to-active reports are still proposals rather than automatic reactivation",async()=>{
  const s=snapshot(),raes=new RecordingRaes();s.credentials[0]!.estado="REVOCADO";await detect(s,raes,randomUUID());s.credentials[0]!.estado="VIGENTE";await detect(s,raes,randomUUID());assert.equal(raes.submitted[1]!.credenciales[0]!.estado,"VIGENTE");
 });
-test("all source references are validated before any submission",async()=>{
- const s=snapshot(),raes=new RecordingRaes();s.credentials.push({...s.credentials[0]!,id:"broken",matricula_id:"missing"});await assert.rejects(detect(s,raes,randomUUID()));assert.equal(raes.submitted.length,0);
+test("an incomplete credential is skipped and reported; the rest of the institution is still submitted",async()=>{
+ const s=snapshot(),raes=new RecordingRaes();s.credentials.push({...s.credentials[0]!,id:"broken",codigo:"BROKEN-001",matricula_id:"missing"});
+ const summary=await detect(s,raes,randomUUID());
+ assert.equal(raes.submitted.length,1);assert.equal(summary.credentialsSkipped,1);assert.deepEqual(summary.skippedCredentialCodes,["BROKEN-001"]);
+ assert.ok(raes.submitted.every(o=>o.credenciales.every(c=>c.contenido.codigoOrigen!=="BROKEN-001")));
+});
+test("strict building (baseline) still rejects an incomplete credential",()=>{
+ const s=snapshot();s.credentials.push({...s.credentials[0]!,id:"broken",codigo:"BROKEN-001",matricula_id:"missing"});assert.throws(()=>buildAcademicObservations(s));
 });
 test("a credential cannot use another student's enrollment",()=>{
  const s=snapshot();s.enrollments[0]!.estudiante_id="another";assert.throws(()=>buildAcademicObservations(s));
