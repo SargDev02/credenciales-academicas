@@ -112,10 +112,18 @@ credencial; falta una política explícita de orden para ese caso antes de produ
 
 ## Cuándo llega un cambio a la web
 
-Los conectores actuales son comandos de una sola ejecución: leen la fuente,
-detectan cambios, presentan propuestas y terminan. Iniciar RAES API/las webs no inicia los conectores. El
-repositorio no configura un worker, tarea periódica o suscripción a cambios de las
-bases institucionales. Una edición en Supabase no se envía automáticamente a RAES.
+Desde el 2026-11-30 cada alta o edición en estudiantes, matriculas, credenciales,
+programas, sedes o programa_sede de Poli y UdeA dispara la detección: un trigger
+(`raes_sync_notify`, pg_net) llama a la Edge Function `raes-sync` del mismo proyecto,
+que ejecuta el conector y presenta propuestas. Nada se aprueba solo. La clave del
+trigger vive en Vault; la función usa la service_role de su propio proyecto y, como
+secretos, el cliente RAES de la institución. Si ya hay una detección en curso, espera
+y vuelve a detectar (hasta 8 intentos). El aviso es de entrega única: si se pierde,
+el siguiente cambio o el comando manual lo recupera. Los borrados no se proponen.
+
+Para redesplegar la función, empaquetar `supabase/functions/raes-sync/index.ts` con
+esbuild (supabase-js externo como `npm:`) y `supabase functions deploy raes-sync
+--no-verify-jwt`. El comando manual sigue disponible.
 
 Desde la raíz, con RAES API activa en el origen configurado y los `.env.local`
 server-side de cada conector preparados:
