@@ -112,10 +112,18 @@ credencial; falta una política explícita de orden para ese caso antes de produ
 
 ## Cuándo llega un cambio a la web
 
-Los conectores actuales son comandos de una sola ejecución: leen la fuente,
-detectan cambios, presentan propuestas y terminan. Iniciar RAES API/las webs no inicia los conectores. El
-repositorio no configura un worker, tarea periódica o suscripción a cambios de las
-bases institucionales. Una edición en Supabase no se envía automáticamente a RAES.
+Desde el 2026-11-30 cada alta o edición en estudiantes, matriculas, credenciales,
+programas, sedes o programa_sede de Poli y UdeA dispara la detección: un trigger
+(`raes_sync_notify`, pg_net) llama a la Edge Function `raes-sync` del mismo proyecto,
+que ejecuta el conector y presenta propuestas. Nada se aprueba solo. La clave del
+trigger vive en Vault; la función usa la service_role de su propio proyecto y, como
+secretos, el cliente RAES de la institución. Si ya hay una detección en curso, espera
+y vuelve a detectar (hasta 8 intentos). El aviso es de entrega única: si se pierde,
+el siguiente cambio o el comando manual lo recupera. Los borrados no se proponen.
+
+Para redesplegar la función, empaquetar `supabase/functions/raes-sync/index.ts` con
+esbuild (supabase-js externo como `npm:`) y `supabase functions deploy raes-sync
+--no-verify-jwt`. El comando manual sigue disponible.
 
 Desde la raíz, con RAES API activa en el origen configurado y los `.env.local`
 server-side de cada conector preparados:
@@ -130,8 +138,14 @@ el estado académico canónico. Puede limitarse la detección al código institu
 con `detect -- --credential-code=<codigo>`.
 No ejecutar dos procesos concurrentes para una misma fuente.
 
-La secuencia esperada para una credencial administrada y VIGENTE en RAES es:
+La secuencia esperada para cualquier credencial, en cualquier estado, es:
 cambiar el origen, ejecutar detección y comprobar la propuesta PENDIENTE.
+Desde la migración `20261129180000_free_credential_state_transitions` (aplicada
+en RAES el 2026-11-29) el estado puede pasar a cualquier otro (VIGENTE, REVOCADA,
+ANULADA, incluida la reactivación con evento `REACTIVADA`) y el contenido se
+corrige en cualquier estado. La detección compara la fuente con el registro
+oficial de RAES: una diferencia que existía al tomar la línea base también se
+propone. Un rechazo hecho desde esa fecha se respeta hasta que la fuente cambie.
 RAES Admin debe aprobarla antes de que la siguiente consulta web muestre el cambio.
 Mientras esté pendiente o si se rechaza, se conserva el contenido aprobado.
 RAES conserva versiones/eventos y los detectores reportan `canonicalWrites: 0`.
@@ -141,11 +155,11 @@ una nueva consulta (recargar); no recibe cambios por push.
 
 Si un cambio no aparece, revisar el resumen del conector:
 
-- `existingCredentialsNotAdopted`: alta legacy o de otra operación; preservación
-  deliberada, sin corregir ni adoptar el registro automáticamente.
-- `terminalStateConflicts`: RAES ya tiene un estado terminal incompatible; no
-  reactivar ni corregir una credencial revocada/anulada desde una edición de origen.
-- `credentialsCorrected`/`credentialsUnchanged`: reconciliación de contenido propio.
+- `proposalsCreated: 0` con la fuente distinta de RAES: la última propuesta de ese
+  origen se rechazó después del 2026-11-29 y la fuente no ha cambiado desde entonces.
+- Una propuesta PENDIENTE sin aprobar: el cambio aún no está en el registro oficial.
+- `existingCredentialsNotAdopted` y `terminalStateConflicts` son del flujo histórico
+  anterior al 2026-11-29; ya no bloquean la detección ni la aprobación.
 - Fallo HTTP/validación: no asumir que la ejecución terminó correctamente.
 
 El [diagnóstico de 2026-10-19](reports/institution-sync-diagnosis.md) distingue

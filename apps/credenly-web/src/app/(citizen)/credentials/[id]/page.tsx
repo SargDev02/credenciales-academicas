@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Alert, Card, PageHeading, buttonClass } from "@raes/ui";
 import { getCredentials, getRaesLink } from "../../../../lib/citizen-api";
 import { date } from "../../../../lib/citizen-model";
+import { etiquetaCampoRevision } from "../../../../lib/citizen-model";
 import { CredentialStatus } from "../../../../components/credential-status";
 export const metadata = { title: "Detalle de credencial" };
 export default async function Detail({
@@ -33,11 +34,32 @@ export default async function Detail({
             title={`Credencial ${c.estadoActual === "REVOCADA" ? "revocada" : "anulada"}`}
             tone={c.estadoActual === "REVOCADA" ? "danger" : "warning"}
           >
-            <p>Estado histórico vigente desde {date(terminal.date)}.</p>
+            <p>Estado desde {date(terminal.date)}.</p>
             <p>
               {terminal.reason ??
                 "El motivo no está disponible en la consulta."}
             </p>
+          </Alert>
+        </div>
+      )}
+      {c.revisionRechazada && (
+        <div className="citizen-section">
+          <Alert
+            title="Cambio reportado por la institución no aprobado"
+            tone="warning"
+          >
+            <p>
+              RAES revisó un cambio que la institución reportó sobre esta
+              credencial y no lo incorporó.
+            </p>
+            <p>{c.revisionRechazada.motivo}</p>
+            <p>Fecha: {date(c.revisionRechazada.rechazadaAt)}.</p>
+            <p>
+              Campos del cambio: {c.revisionRechazada.campos
+                .map(etiquetaCampoRevision)
+                .join(", ")}
+            </p>
+            <p>Si crees que es un error, contacta a tu institución.</p>
           </Alert>
         </div>
       )}

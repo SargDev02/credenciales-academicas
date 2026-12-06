@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { createWorker } from "tesseract.js";
 
 export type OcrProviderName =
@@ -31,7 +32,10 @@ export class TesseractOcrProvider implements OcrProvider {
   private active = 0;
 
   constructor(
-    private readonly makeWorker: () => Promise<Worker> = () => createWorker("spa"),
+    // Serverless filesystems are read-only except the temp dir: cache the
+    // downloaded language data there. Locally the working directory is used.
+    private readonly makeWorker: () => Promise<Worker> = () =>
+      createWorker("spa", undefined, process.env.VERCEL ? { cachePath: tmpdir() } : {}),
     private readonly timeoutMs = 45_000,
     private readonly maxWorkers = 1,
   ) {}

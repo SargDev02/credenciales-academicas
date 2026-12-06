@@ -314,6 +314,12 @@
       "version": "20261119215837",
       "file": "supabase/credenly/migrations/20261119215837_production_security.sql",
       "sha256": "331891bf5e8e18829d801011794a613dbcf9b39351b4fff8129d1b24fdc753db"
+    },
+    {
+      "project": "raes",
+      "version": "20261129180000",
+      "file": "supabase/raes/migrations/20261129180000_free_credential_state_transitions.sql",
+      "sha256": "5083eadbfd7c9f04110b58f6a176f8bc5b30f04853032a90802c2c87dd0d2a36"
     }
   ]
 }

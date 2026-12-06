@@ -4,12 +4,14 @@ import { buildAcademicObservations } from "./academic-review";
 
 export type DetectionSummary = {
   studentsObserved: number; credentialsObserved: number; proposalsCreated: number; observationsUnchanged: number;
-  canonicalWrites: 0;
+  canonicalWrites: 0; credentialsSkipped: number; skippedCredentialCodes: string[];
 };
 export async function detect(snapshot: InstitutionalSnapshot, raes: RaesClient, detectionId: string, credentialCode: string | null = null): Promise<DetectionSummary> {
-  // Validate the complete selected source before submitting any proposal.
-  const observations = buildAcademicObservations(snapshot, credentialCode);
-  const summary: DetectionSummary = { studentsObserved: observations.length, credentialsObserved: 0, proposalsCreated: 0, observationsUnchanged: 0, canonicalWrites: 0 };
+  // Build every observation before submitting any proposal. Credentials with
+  // broken references (e.g. no enrollment) are skipped and reported by code.
+  const skipped: string[] = [];
+  const observations = buildAcademicObservations(snapshot, credentialCode, { skipInconsistent: true, skipped });
+  const summary: DetectionSummary = { studentsObserved: observations.length, credentialsObserved: 0, proposalsCreated: 0, observationsUnchanged: 0, canonicalWrites: 0, credentialsSkipped: skipped.length, skippedCredentialCodes: skipped.sort() };
   for (const observation of observations) {
     const result = await raes.submitReview(detectionId, observation);
     summary.credentialsObserved += observation.credenciales.length;

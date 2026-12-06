@@ -2,7 +2,11 @@ import { academicObservationSchema, type AcademicObservation } from "@raes/contr
 import type { InstitutionalSnapshot } from "./source";
 import { toCredential, toPerson, toProgram, toCampus, toProgramCampus, normalizeCredentialState } from "./transform";
 
-export function buildAcademicObservations(snapshot: InstitutionalSnapshot, credentialCode: string | null = null): AcademicObservation[] {
+// Strict by default (baseline must see the whole source). Detection passes
+// skipInconsistent so one incomplete row cannot block every other change of
+// the institution; the skipped codes are reported, never silently dropped.
+export type BuildOptions = { skipInconsistent?: boolean; skipped?: string[] };
+export function buildAcademicObservations(snapshot: InstitutionalSnapshot, credentialCode: string | null = null, options: BuildOptions = {}): AcademicObservation[] {
   const programs = new Map(snapshot.programs.map(v => [v.id, v]));
   const campuses = new Map(snapshot.campuses.map(v => [v.id, v]));
   const relations = new Map(snapshot.programCampuses.map(v => [v.id, v]));
@@ -17,8 +21,10 @@ export function buildAcademicObservations(snapshot: InstitutionalSnapshot, crede
     const student = students.get(row.estudiante_id), enrollment = enrollments.get(row.matricula_id);
     const relation = enrollment && relations.get(enrollment.programa_sede_id);
     const program = relation && programs.get(relation.programa_id), campus = relation && campuses.get(relation.sede_id);
-    if (!student || !enrollment || enrollment.estudiante_id !== student.id || !relation || !program || !campus)
+    if (!student || !enrollment || enrollment.estudiante_id !== student.id || !relation || !program || !campus) {
+      if (options.skipInconsistent) { options.skipped?.push(row.codigo); continue; }
       throw new Error("La fuente contiene referencias académicas inconsistentes");
+    }
     grouped.get(student.id)!.credenciales.push({
       identificadorOrigen: row.id, contenido: toCredential(row, student, program, campus),
       estado: normalizeCredentialState(row.estado), sourceUpdatedAt: row.updated_at,

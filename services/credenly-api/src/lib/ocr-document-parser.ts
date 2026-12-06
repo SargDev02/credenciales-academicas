@@ -122,7 +122,9 @@ function detectDocumentNumber(
       ? cleanDocumentNumber(match[1])
       : "";
 
-    if (candidate.length >= 5) {
+    // On the Colombian card OCR often reads the NUMERO label alone and then the
+    // surname line; a value without digits is a word, never an identifier.
+    if (candidate.length >= 5 && /\d/.test(candidate)) {
       return candidate;
     }
   }

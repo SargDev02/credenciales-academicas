@@ -34,6 +34,7 @@ export async function GET(
           institucion: credential.instituciones,
           programa: credential.programas,
           sede: credential.sedes,
+          revisionRechazada: credential.revisionRechazada,
           version: credential.currentVersion
             ? {
                 numeroVersion:

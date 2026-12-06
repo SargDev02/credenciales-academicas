@@ -101,6 +101,17 @@ test('NOMBRES without any document number cannot supply a false identity', () =>
   assert.equal(parsed.numeroDocumento, null);
   assert.equal(decideIdentityVerification(parsed, 0.99).estado, 'RECHAZADA');
 });
+test('a NUMERO label followed by a surname line falls back to the real numeric identifier', () => {
+  // Layout of the Colombian card as read by OCR: the label sits alone on its
+  // line and the next line is the surname, while the number appears elsewhere.
+  const parsed = parseColombianIdentityDocument('REPUBLICA DE COLOMBIA\nCEDULA DE CIUDADANIA\nNUMERO\nPRUEBA SINTETICA\nAPELLIDOS\nNOMBRE SINTETICO\nNOMBRES\n1000123456');
+  assert.equal(parsed.tipoDocumento, 'CC');
+  assert.equal(parsed.numeroDocumento, '1000123456');
+});
+test('a labeled value without digits is never accepted as the document number', () => {
+  const parsed = parseColombianIdentityDocument('CEDULA DE CIUDADANIA\nNUMERO\nPRUEBA\nAPELLIDOS\nNOMBRES');
+  assert.equal(parsed.numeroDocumento, null);
+});
 for (const label of ['NO', 'N°', 'NUIP', 'NUMERO', 'IDENTIFICACION']) {
   test(`complete ${label} document label remains supported`, () => {
     const parsed = parseColombianIdentityDocument(`CEDULA DE CIUDADANIA\nNOMBRES: SINTETICA\n${label}: SYNTH-CD-001\nAPELLIDOS: REVISION`);

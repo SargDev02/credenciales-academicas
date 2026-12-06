@@ -55,6 +55,9 @@ export default async function Credentials() {
                 </>
               }
             >
+              {c.revisionRechazada && (
+                <p className="ui-eyebrow">Cambio rechazado por RAES</p>
+              )}
               <p className="ui-muted">
                 {[c.programa?.nombre, c.sede?.nombre]
                   .filter(Boolean)

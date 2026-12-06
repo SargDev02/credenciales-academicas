@@ -24,7 +24,22 @@ test("Credenly strips uncontracted upstream fields while preserving terminal sta
   try {
     const credentials = await getRaesCredentialsForPerson("synthetic");
     assert.equal(credentials[0]?.estadoActual, "REVOCADA");
+    assert.equal(credentials[0]?.revisionRechazada, null);
     assert.equal(JSON.stringify(credentials).includes("PRIVATE_INTERNAL_MARKER"), false);
+  } finally { globalThis.fetch = original; }
+});
+test("Credenly accepts and validates the latest rejected revision contract", async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ data: [{ ...fixtureCredential, revisionRechazada: { motivo: "Dato incorrecto", rechazadaAt: "2026-01-03T00:00:00Z", campos: ["contenido.titulo"] } }] });
+    assert.equal((await getRaesCredentialsForPerson("synthetic"))[0]?.revisionRechazada?.motivo, "Dato incorrecto");
+    for (const revisionRechazada of [
+      { motivo: "x", rechazadaAt: "2026-01-03", campos: [] },
+      { motivo: "Motivo válido", rechazadaAt: "2026-01-03", campos: "titulo" },
+    ]) {
+      globalThis.fetch = async () => Response.json({ data: [{ ...fixtureCredential, revisionRechazada }] });
+      await assert.rejects(getRaesCredentialsForPerson("synthetic"), e => e instanceof RaesClientError && e.code === "RAES_INVALID_RESPONSE");
+    }
   } finally { globalThis.fetch = original; }
 });
 test("Credenly rejects malformed/oversized upstream responses and sanitizes errors", async () => {
